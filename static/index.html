@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Tools</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF Tools</h1>
+
+        <!-- Tab Switcher -->
+        <div class="tabs">
+            <button class="tab active" data-tab="blank">Add Blank Pages</button>
+            <button class="tab" data-tab="merge">Merge PDFs</button>
+        </div>
+
+        <!-- Tab 1: Add Blank Pages -->
+        <div class="tab-content active" id="tab-blank">
+            <div class="upload-zone" id="blank-upload">
+                <input type="file" id="blank-file" accept=".pdf" hidden>
+                <p>Drop PDF here or click to upload</p>
+            </div>
+            <div id="blank-workspace" class="hidden">
+                <div class="info-bar">
+                    <span id="blank-info"></span>
+                    <button class="btn-secondary" id="blank-reset">Upload New</button>
+                </div>
+                <p class="hint">Check the boxes below to insert a blank page <strong>after</strong> that page:</p>
+                <div class="thumb-grid" id="blank-thumbs"></div>
+                <button class="btn-primary" id="blank-generate">Generate PDF</button>
+            </div>
+        </div>
+
+        <!-- Tab 2: Merge PDFs -->
+        <div class="tab-content" id="tab-merge">
+            <div class="merge-layout">
+                <!-- Left PDF -->
+                <div class="merge-source">
+                    <h3>PDF A</h3>
+                    <div class="upload-zone small" id="merge-upload-a">
+                        <input type="file" id="merge-file-a" accept=".pdf" hidden>
+                        <p>Upload PDF A</p>
+                    </div>
+                    <div id="merge-thumbs-a" class="thumb-grid source-grid hidden"></div>
+                </div>
+
+                <!-- Merged Preview -->
+                <div class="merge-preview">
+                    <h3>Merged Result</h3>
+                    <div id="merge-result" class="thumb-grid preview-grid">
+                        <p class="empty-hint">Click pages from left or right to add them here</p>
+                    </div>
+                    <button class="btn-primary" id="merge-generate" disabled>Merge & Download</button>
+                </div>
+
+                <!-- Right PDF -->
+                <div class="merge-source">
+                    <h3>PDF B</h3>
+                    <div class="upload-zone small" id="merge-upload-b">
+                        <input type="file" id="merge-file-b" accept=".pdf" hidden>
+                        <p>Upload PDF B</p>
+                    </div>
+                    <div id="merge-thumbs-b" class="thumb-grid source-grid hidden"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
