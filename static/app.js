@@ -1,6 +1,6 @@
 // ==================== State ====================
 const state = {
-    blank: { fileId: null, pageCount: 0, thumbnails: [] },
+    blank: { fileId: null, pageCount: 0, thumbnails: [], insertions: [] },
     mergeA: { fileId: null, pageCount: 0, thumbnails: [] },
     mergeB: { fileId: null, pageCount: 0, thumbnails: [] },
     mergedPages: [], // { fileId, pageIndex, source }
@@ -85,7 +85,7 @@ setupUploadZone(blankUploadZone, blankFileInput, async (file) => {
 });
 
 blankReset.addEventListener("click", () => {
-    state.blank = { fileId: null, pageCount: 0, thumbnails: [] };
+    state.blank = { fileId: null, pageCount: 0, thumbnails: [], insertions: [] };
     blankThumbs.innerHTML = "";
     blankFileInput.value = "";
     blankWorkspace.classList.add("hidden");
@@ -95,32 +95,81 @@ blankReset.addEventListener("click", () => {
 
 function renderBlankThumbs() {
     blankThumbs.innerHTML = "";
+
+    // Insert button at the top (before page 1)
+    blankThumbs.appendChild(createInsertButton(0));
+
     state.blank.thumbnails.forEach((b64, i) => {
+        // Page card
         const card = document.createElement("div");
         card.className = "thumb-card";
-        card.dataset.page = i + 1;
         card.innerHTML = `
             <img src="data:image/png;base64,${b64}" alt="Page ${i + 1}">
             <div class="thumb-label">Page ${i + 1}</div>
-            <div class="check-mark">✓</div>
         `;
-        card.addEventListener("click", () => card.classList.toggle("checked"));
         blankThumbs.appendChild(card);
+
+        // Insert button after this page
+        blankThumbs.appendChild(createInsertButton(i + 1));
     });
+
+    renderBlankInsertions();
+}
+
+function createInsertButton(afterPage) {
+    const btn = document.createElement("button");
+    btn.className = "insert-blank-btn";
+    btn.title = "Insert blank page here";
+    btn.textContent = "+";
+    btn.addEventListener("click", () => {
+        state.blank.insertions.push(afterPage);
+        renderBlankInsertions();
+    });
+    return btn;
+}
+
+function renderBlankInsertions() {
+    // Remove existing blank page markers
+    blankThumbs.querySelectorAll(".blank-marker").forEach((el) => el.remove());
+
+    // Count insertions per position
+    const counts = {};
+    state.blank.insertions.forEach((pos) => {
+        counts[pos] = (counts[pos] || 0) + 1;
+    });
+
+    // Render blank page markers after each insert button
+    const insertBtns = blankThumbs.querySelectorAll(".insert-blank-btn");
+    insertBtns.forEach((btn, idx) => {
+        const pos = idx; // insert button index = afterPage value
+        const count = counts[pos] || 0;
+        for (let i = 0; i < count; i++) {
+            const marker = document.createElement("div");
+            marker.className = "thumb-card blank-page-card";
+            marker.innerHTML = `
+                <div class="blank-page-preview">Blank</div>
+                <div class="thumb-label">Blank Page</div>
+                <button class="remove-btn" title="Remove">×</button>
+            `;
+            marker.querySelector(".remove-btn").addEventListener("click", () => {
+                const arrIdx = state.blank.insertions.indexOf(pos);
+                if (arrIdx !== -1) state.blank.insertions.splice(arrIdx, 1);
+                renderBlankInsertions();
+            });
+            btn.after(marker);
+        }
+    });
+
+    // Update generate button state
+    blankGenerate.disabled = state.blank.insertions.length === 0;
 }
 
 blankGenerate.addEventListener("click", async () => {
-    if (!state.blank.fileId) return;
+    if (!state.blank.fileId || state.blank.insertions.length === 0) return;
 
-    const positions = [];
-    blankThumbs.querySelectorAll(".thumb-card.checked").forEach((card) => {
-        positions.push(parseInt(card.dataset.page));
-    });
-
-    if (positions.length === 0) {
-        alert("Please select at least one page position to insert a blank page after.");
-        return;
-    }
+    // Group insertions: for each position, count how many blanks to insert
+    // Backend expects 1-based positions, and handles multiple at same position
+    const positions = [...state.blank.insertions].sort((a, b) => a - b);
 
     try {
         blankGenerate.textContent = "Generating...";
@@ -140,7 +189,7 @@ blankGenerate.addEventListener("click", async () => {
         alert("Error: " + e.message);
     } finally {
         blankGenerate.textContent = "Generate PDF";
-        blankGenerate.disabled = false;
+        blankGenerate.disabled = state.blank.insertions.length === 0;
     }
 });
 
@@ -190,7 +239,30 @@ async function handleMergeUpload(file, side) {
 function renderMergeSourceThumbs(side) {
     const st = side === "A" ? state.mergeA : state.mergeB;
     const thumbsEl = side === "A" ? mergeThumbsA : mergeThumbsB;
+    const zone = side === "A" ? mergeUploadZoneA : mergeUploadZoneB;
+    const fileInput = side === "A" ? mergeFileInputA : mergeFileInputB;
     thumbsEl.innerHTML = "";
+
+    // Reset button
+    const resetBtn = document.createElement("button");
+    resetBtn.className = "btn-secondary merge-reset-btn";
+    resetBtn.textContent = "Clear";
+    resetBtn.addEventListener("click", () => {
+        if (side === "A") {
+            state.mergeA = { fileId: null, pageCount: 0, thumbnails: [] };
+        } else {
+            state.mergeB = { fileId: null, pageCount: 0, thumbnails: [] };
+        }
+        // Remove pages from merged result that came from this source
+        state.mergedPages = state.mergedPages.filter((p) => p.source !== side);
+        renderMergedPreview();
+        thumbsEl.innerHTML = "";
+        thumbsEl.classList.add("hidden");
+        fileInput.value = "";
+        zone.classList.remove("hidden");
+        zone.querySelector("p").textContent = `Upload PDF ${side}`;
+    });
+    thumbsEl.appendChild(resetBtn);
 
     st.thumbnails.forEach((b64, i) => {
         const card = document.createElement("div");

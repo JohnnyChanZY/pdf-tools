@@ -24,22 +24,30 @@ def add_blank_pages(pdf_path: str, positions: list[int]) -> io.BytesIO:
     Args:
         pdf_path: Path to the source PDF.
         positions: 1-based page numbers after which to insert a blank page.
+                   Duplicates are allowed (insert multiple blanks at same position).
 
     Returns:
         BytesIO buffer containing the new PDF.
     """
+    from collections import Counter
+
     src = fitz.open(pdf_path)
     dst = fitz.open()  # new empty PDF
 
     # Get page size from first page for blank page dimensions
     page_rect = src[0].rect if len(src) > 0 else fitz.Rect(0, 0, 595, 842)  # A4 fallback
 
-    insert_set = set(positions)
+    insert_counts = Counter(positions)
+
+    # Handle position 0: insert blanks at the beginning
+    for _ in range(insert_counts.get(0, 0)):
+        dst.new_page(width=page_rect.width, height=page_rect.height)
 
     for i, page in enumerate(src):
         dst.insert_pdf(src, from_page=i, to_page=i)
         # i is 0-based, positions are 1-based
-        if (i + 1) in insert_set:
+        count = insert_counts.get(i + 1, 0)
+        for _ in range(count):
             dst.new_page(width=page_rect.width, height=page_rect.height)
 
     buf = io.BytesIO()
